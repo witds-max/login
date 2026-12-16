@@ -1,0 +1,46 @@
+name: Extrak dan Build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil repo
+        uses: actions/checkout@v4
+
+      - name: Pasang Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Extrak zip (nama apa saja, huruf besar/kecil bebas)
+        run: |
+          shopt -s nullglob nocaseglob
+          for z in *.zip; do
+            echo "Extrak $z"
+            unzip -q -o "$z"
+          done
+          POM=$(find . -name pom.xml -not -path '*/target/*' | head -n 1)
+          if [ -z "$POM" ]; then
+            echo "pom.xml tidak ketemu. Isi repo:"
+            ls -R
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$POM")" >> "$GITHUB_ENV"
+
+      - name: Build
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: mvn -B package
+
+      - name: Simpan hasil build
+        uses: actions/upload-artifact@v4
+        with:
+          name: BedrockLogin
+          path: ${{ env.PROJECT_DIR }}/target/BedrockLogin.jar
